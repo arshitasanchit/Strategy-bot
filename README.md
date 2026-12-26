@@ -1,6 +1,16 @@
 # Strategy-bot
 
-Local Indian options paper-trading bot scaffold. This initial version simulates paper positions only; it does not include live orders or broker credentials.
+Local PC Indian options paper-trading bot. The current version is a safe scaffold: paper simulation and tests are implemented, while real orders remain disabled unless explicitly enabled and approved in code.
+
+## Included
+
+- Finite capacity-aware concurrent paper runs with a bounded queue.
+- Per-candidate measurements and ranked candidates using P&L after costs per unit capital, drawdown, capital required, and liquidity.
+- Long and short paper positions with position-capital, daily-loss, and daily-trade limits.
+- Option-chain ATM and max-pain candidate selection with data-quality checks.
+- Angel One client with logout/error mapping and explicit real-order approval gates.
+- Loopback-only local dashboard with logout status and a **Login & Resync** button.
+- Local session storage with file permissions `0600`; tokens are never committed or logged.
 
 ## Run tests
 
@@ -8,4 +18,20 @@ Local Indian options paper-trading bot scaffold. This initial version simulates 
 python3 -m unittest discover -s tests -v
 ```
 
-The bot is intended to run on a local PC. API keys, PINs, TOTP secrets, and access tokens must never be committed to this repository.
+## Run the paper demo
+
+```bash
+python3 -m strategy_bot demo
+```
+
+## Start the local dashboard
+
+```bash
+python3 -m strategy_bot serve
+```
+
+The dashboard binds only to loopback. Configure Angel One through local environment variables or your local secret manager; never paste secret values into the repository or chat. The login callback is configured with `ANGEL_ONE_REDIRECT_URL`.
+
+Real orders require a registered static public IPv4, daily Angel One login, `STRATEGY_BOT_LIVE_ORDERS=1`, and explicit approval in code. Angel One sessions can expire at midnight, so use **Login & Resync** after logout.
+
+Paper fills are simulated and do not guarantee profits. Naked short-option strategies can have unlimited loss.

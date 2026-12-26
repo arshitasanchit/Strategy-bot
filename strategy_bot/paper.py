@@ -32,10 +32,12 @@ class PaperBroker:
         symbol = self._validate_symbol(symbol)
         quantity = self._validate_quantity(quantity)
         price = self._validate_price(price)
+        position = self.positions.get(symbol)
+        if position is not None and position.quantity < 0:
+            raise ValueError("position is short")
         cost = price * quantity
         if cost > self.cash:
             raise ValueError("insufficient paper cash")
-        position = self.positions.get(symbol)
         if position is None:
             self.positions[symbol] = PaperPosition(symbol, quantity, price, price)
         else:
@@ -54,11 +56,51 @@ class PaperBroker:
         quantity = self._validate_quantity(quantity)
         price = self._validate_price(price)
         position = self.positions.get(symbol)
-        if position is None or quantity > position.quantity:
+        if position is None or position.quantity <= 0 or quantity > position.quantity:
             raise ValueError("cannot sell more than the paper position")
         self.realized_pnl += (price - position.entry_price) * quantity
         self.cash += price * quantity
         remaining = position.quantity - quantity
+        if remaining == 0:
+            del self.positions[symbol]
+        else:
+            self.positions[symbol] = PaperPosition(
+                symbol,
+                remaining,
+                position.entry_price,
+                price,
+            )
+
+    def sell_short(self, symbol: str, quantity: int, price: Decimal) -> None:
+        symbol = self._validate_symbol(symbol)
+        quantity = self._validate_quantity(quantity)
+        price = self._validate_price(price)
+        position = self.positions.get(symbol)
+        if position is not None and position.quantity > 0:
+            raise ValueError("position is long")
+        if position is None:
+            self.positions[symbol] = PaperPosition(symbol, -quantity, price, price)
+        else:
+            total_quantity = abs(position.quantity) + quantity
+            total_proceeds = position.entry_price * abs(position.quantity) + price * quantity
+            self.positions[symbol] = PaperPosition(
+                symbol,
+                -total_quantity,
+                total_proceeds / total_quantity,
+                price,
+            )
+        self.cash += price * quantity
+
+    def buy_to_cover(self, symbol: str, quantity: int, price: Decimal) -> None:
+        symbol = self._validate_symbol(symbol)
+        quantity = self._validate_quantity(quantity)
+        price = self._validate_price(price)
+        position = self.positions.get(symbol)
+        if position is None or position.quantity >= 0 or quantity > abs(position.quantity):
+            raise ValueError("cannot cover more than the paper short position")
+        self.realized_pnl += (position.entry_price - price) * quantity
+        self.cash -= price * quantity
+        remaining = position.quantity + quantity
         if remaining == 0:
             del self.positions[symbol]
         else:
