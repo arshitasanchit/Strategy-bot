@@ -7,9 +7,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -22,6 +27,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -46,3 +52,24 @@ jobs:
       - name: Run Android lint
         run: gradle :app:lintDebug --no-daemon
         working-directory: android
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-bot-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+      - name: Upload Android unit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-bot-android-unit-tests
+          path: android/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+      - name: Upload Android lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-bot-android-lint
+          path: android/app/build/reports/lint-results*
+          if-no-files-found: warn
