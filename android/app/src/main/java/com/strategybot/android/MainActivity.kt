@@ -3,6 +3,7 @@ package com.strategybot.android
 import android.app.Activity
 import android.os.Bundle
 import android.text.InputType
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -24,6 +25,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         secureStorage = SecureStorage(this)
         val scroll = ScrollView(this).apply { setFillViewport(true) }
         val layout = LinearLayout(this).apply {
@@ -95,6 +97,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         refreshStatus()
     }
 
@@ -133,47 +136,56 @@ class MainActivity : Activity() {
     }
 
     private fun runDemo() {
-        val runner = PaperRunner(maxConcurrentRuns = 2, maxQueueSize = 4)
-        val runs = listOf(
-            PaperRun(
-                candidateId = "AND-CE-1",
-                symbol = "NIFTY-CE",
-                side = "short",
-                quantity = 1,
-                entryPrice = BigDecimal("100"),
-                exitPrice = BigDecimal("90"),
-                costs = BigDecimal("5"),
-                capitalRequired = BigDecimal("10000"),
-                liquidityScore = BigDecimal("0.9")
-            ),
-            PaperRun(
-                candidateId = "AND-CE-2",
-                symbol = "BANKNIFTY-CE",
-                side = "long",
-                quantity = 1,
-                entryPrice = BigDecimal("80"),
-                exitPrice = BigDecimal("95"),
-                costs = BigDecimal("5"),
-                capitalRequired = BigDecimal("8000"),
-                liquidityScore = BigDecimal("0.8")
-            )
-        )
         demoButton.isEnabled = false
-        Thread {
-            try {
-                val results = runner.runBatch(runs)
-                runOnUiThread {
-                    candidatesText.text = results.joinToString("\n") { result ->
-                        "${result.candidateId}: ${result.netPnlAfterCosts} | ${result.dataQuality}"
+        candidatesText.text = "Paper run started..."
+        var runner: PaperRunner? = null
+        try {
+            val runs = listOf(
+                PaperRun(
+                    candidateId = "AND-CE-1",
+                    symbol = "NIFTY-CE",
+                    side = "short",
+                    quantity = 1,
+                    entryPrice = BigDecimal("100"),
+                    exitPrice = BigDecimal("90"),
+                    costs = BigDecimal("5"),
+                    capitalRequired = BigDecimal("10000"),
+                    liquidityScore = BigDecimal("0.9")
+                ),
+                PaperRun(
+                    candidateId = "AND-CE-2",
+                    symbol = "BANKNIFTY-CE",
+                    side = "long",
+                    quantity = 1,
+                    entryPrice = BigDecimal("80"),
+                    exitPrice = BigDecimal("95"),
+                    costs = BigDecimal("5"),
+                    capitalRequired = BigDecimal("8000"),
+                    liquidityScore = BigDecimal("0.8")
+                )
+            )
+            val activeRunner = PaperRunner(maxConcurrentRuns = 2, maxQueueSize = 4)
+            runner = activeRunner
+            Thread {
+                try {
+                    val results = activeRunner.runBatch(runs)
+                    runOnUiThread {
+                        candidatesText.text = results.joinToString("\n") { result ->
+                            "${result.candidateId}: ${result.netPnlAfterCosts} | ${result.dataQuality}"
+                        }
                     }
+                } catch (error: Exception) {
+                    runOnUiThread { candidatesText.text = "Paper run failed: ${error.message}" }
+                } finally {
+                    activeRunner.close()
+                    runOnUiThread { demoButton.isEnabled = true }
                 }
-            } catch (error: Exception) {
-                runOnUiThread { candidatesText.text = "Paper run failed: ${error.message}" }
-            } finally {
-                runner.close()
-                runOnUiThread { demoButton.isEnabled = true }
-            }
-        }.start()
+            }.start()
+        } catch (error: Exception) {
+            runner?.close()
+            candidatesText.text = "Paper run failed: ${error.message}"
+            demoButton.isEnabled = true
+        }
     }
 
     private fun refreshStatus() {
