@@ -43,3 +43,6 @@ jobs:
       - name: Run Android unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
         working-directory: android
+      - name: Run Android lint
+        run: gradle :app:lintDebug --no-daemon
+        working-directory: android

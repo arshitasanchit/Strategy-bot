@@ -50,6 +50,8 @@ class SessionManager(
             } else {
                 "error: ${error.message}"
             }
+        } catch (error: Exception) {
+            "error: ${error.message ?: "unknown"}"
         }
     }
 }

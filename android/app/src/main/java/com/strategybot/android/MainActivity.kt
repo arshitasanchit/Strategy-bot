@@ -16,6 +16,7 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var candidatesText: TextView
     private lateinit var apiKeyInput: EditText
+    private lateinit var demoButton: Button
     private lateinit var secureStorage: SecureStorage
     private var sessionManager: SessionManager? = null
     private var pendingSessionManager: SessionManager? = null
@@ -47,7 +48,7 @@ class MainActivity : Activity() {
             text = "Login & Resync"
             setOnClickListener { startLogin() }
         }
-        val demoButton = Button(this).apply {
+        demoButton = Button(this).apply {
             text = "Run paper demo"
             setOnClickListener { runDemo() }
         }
@@ -68,6 +69,10 @@ class MainActivity : Activity() {
         scroll.addView(layout)
         setContentView(scroll)
         handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
         refreshStatus()
     }
 
@@ -126,6 +131,7 @@ class MainActivity : Activity() {
                 liquidityScore = BigDecimal("0.8")
             )
         )
+        demoButton.isEnabled = false
         Thread {
             try {
                 val results = runner.runBatch(runs)
@@ -138,6 +144,7 @@ class MainActivity : Activity() {
                 runOnUiThread { candidatesText.text = "Paper run failed: ${error.message}" }
             } finally {
                 runner.close()
+                runOnUiThread { demoButton.isEnabled = true }
             }
         }.start()
     }
@@ -177,7 +184,11 @@ class MainActivity : Activity() {
         }
         statusText.text = "Status: checking..."
         Thread {
-            val status = manager.status()
+            val status = try {
+                manager.status()
+            } catch (error: Exception) {
+                "error: ${error.message ?: "unknown"}"
+            }
             runOnUiThread { statusText.text = "Status: $status" }
         }.start()
     }
