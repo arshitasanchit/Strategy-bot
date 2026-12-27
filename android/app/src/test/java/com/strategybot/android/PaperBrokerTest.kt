@@ -32,6 +32,19 @@ class PaperBrokerTest {
         }
     }
 
+    @Test
+    fun repeatingAverageEntryPriceIsRounded() {
+        val broker = PaperBroker(BigDecimal("10000"))
+        broker.buy("ABC", 1, BigDecimal("100.01"))
+        broker.buy("ABC", 2, BigDecimal("100.02"))
+        assertDecimal("100.0166666667", broker.positions["ABC"]!!.entryPrice)
+
+        val shortBroker = PaperBroker(BigDecimal("10000"))
+        shortBroker.sellShort("ABC", 1, BigDecimal("100.01"))
+        shortBroker.sellShort("ABC", 2, BigDecimal("100.02"))
+        assertDecimal("100.0166666667", shortBroker.positions["ABC"]!!.entryPrice)
+    }
+
     private fun assertDecimal(expected: String, actual: BigDecimal) {
         assertTrue("expected $expected but was $actual", BigDecimal(expected).compareTo(actual) == 0)
     }

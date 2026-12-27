@@ -2,9 +2,15 @@ package com.strategybot.android
 
 import java.net.URLEncoder
 
-class SessionManager(private val client: AngelOneClient) {
-    private var jwtToken: String? = null
-    private var feedToken: String? = null
+class SessionManager(
+    private val client: AngelOneClient,
+    private val storage: SecureStorage
+) {
+    private var jwtToken: String? = storage.getJwtToken()
+    private var feedToken: String? = storage.getFeedToken()
+
+    val apiKey: String
+        get() = client.apiKey
 
     fun loginUrl(): String {
         val query = listOf(
@@ -22,6 +28,7 @@ class SessionManager(private val client: AngelOneClient) {
         client.getProfile(authToken)
         jwtToken = authToken
         this.feedToken = feedToken
+        storage.saveSession(authToken, feedToken)
     }
 
     fun resync() {
@@ -38,6 +45,7 @@ class SessionManager(private val client: AngelOneClient) {
             if (error.loggedOut) {
                 jwtToken = null
                 feedToken = null
+                storage.clearSession()
                 "logged_out"
             } else {
                 "error: ${error.message}"

@@ -1,6 +1,7 @@
 package com.strategybot.android
 
 import java.math.BigDecimal
+import java.math.RoundingMode
 
 data class PaperPosition(
     val symbol: String,
@@ -44,7 +45,7 @@ class PaperBroker(private val startingCash: BigDecimal = BigDecimal("100000")) {
             positions[symbol] = PaperPosition(
                 symbol,
                 totalQuantity,
-                totalCost.divide(BigDecimal.valueOf(totalQuantity.toLong())),
+                totalCost.divide(BigDecimal.valueOf(totalQuantity.toLong()), 10, RoundingMode.HALF_UP),
                 price
             )
         }
@@ -84,7 +85,7 @@ class PaperBroker(private val startingCash: BigDecimal = BigDecimal("100000")) {
             positions[symbol] = PaperPosition(
                 symbol,
                 -totalQuantity,
-                totalProceeds.divide(BigDecimal.valueOf(totalQuantity.toLong())),
+                totalProceeds.divide(BigDecimal.valueOf(totalQuantity.toLong()), 10, RoundingMode.HALF_UP),
                 price
             )
         }

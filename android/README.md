@@ -25,4 +25,4 @@ The project does not include a Gradle wrapper binary; use your installed Gradle 
 
 ## Angel One setup
 
-Configure the SmartAPI app redirect URL as `strategybot://auth`. The API key entered in the app is kept in memory only; tokens are not written to disk. Real orders require a registered static public IPv4 and explicit approval.
+Configure the SmartAPI app redirect URL as `strategybot://auth`. The API key and session tokens are stored using `EncryptedSharedPreferences` with Android Keystore-backed encryption. Real orders require a registered static public IPv4 and explicit approval.

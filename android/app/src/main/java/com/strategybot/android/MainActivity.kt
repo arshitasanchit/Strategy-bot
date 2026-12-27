@@ -16,10 +16,13 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var candidatesText: TextView
     private lateinit var apiKeyInput: EditText
+    private lateinit var secureStorage: SecureStorage
     private var sessionManager: SessionManager? = null
+    private var pendingSessionManager: SessionManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        secureStorage = SecureStorage(this)
         val scroll = ScrollView(this).apply { setFillViewport(true) }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -30,9 +33,15 @@ class MainActivity : Activity() {
             textSize = 24f
         }
         apiKeyInput = EditText(this).apply {
-            hint = "Angel One API key (session only)"
+            hint = "Angel One API key"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine(true)
+        }
+        secureStorage.getApiKey()?.let { key ->
+            if (key.isNotBlank()) {
+                apiKeyInput.setText(key)
+                sessionManager = SessionManager(AngelOneClient(key), secureStorage)
+            }
         }
         val loginButton = Button(this).apply {
             text = "Login & Resync"
@@ -76,10 +85,16 @@ class MainActivity : Activity() {
             statusText.text = "Enter API key first"
             return
         }
-        val manager = SessionManager(AngelOneClient(key))
-        sessionManager = manager
+        secureStorage.setApiKey(key)
+        val current = sessionManager ?: pendingSessionManager
+        val loginManager = if (current != null && current.apiKey == key) {
+            current
+        } else {
+            SessionManager(AngelOneClient(key), secureStorage)
+        }
+        pendingSessionManager = loginManager
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(manager.loginUrl())))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(loginManager.loginUrl())))
         } catch (error: Exception) {
             statusText.text = "Login failed: ${error.message}"
         }
@@ -132,11 +147,15 @@ class MainActivity : Activity() {
         if (data.scheme != "strategybot" || data.host != "auth") return
         val authToken = data.getQueryParameter("auth_token") ?: return
         val feedToken = data.getQueryParameter("feed_token") ?: ""
-        val manager = sessionManager ?: createSessionManager() ?: return
+        val manager = pendingSessionManager ?: sessionManager ?: createSessionManager() ?: return
         Thread {
             try {
                 manager.completeLogin(authToken, feedToken)
-                runOnUiThread { statusText.text = "Status: logged in; resync complete" }
+                runOnUiThread {
+                    sessionManager = manager
+                    pendingSessionManager = null
+                    statusText.text = "Status: logged in; resync complete"
+                }
             } catch (error: Exception) {
                 runOnUiThread { statusText.text = "Login/resync failed: ${error.message}" }
             }
@@ -144,9 +163,10 @@ class MainActivity : Activity() {
     }
 
     private fun createSessionManager(): SessionManager? {
-        val key = apiKeyInput.text.toString().trim()
+        val key = apiKeyInput.text.toString().trim().ifBlank { secureStorage.getApiKey().orEmpty() }
         if (key.isBlank()) return null
-        return SessionManager(AngelOneClient(key)).also { sessionManager = it }
+        secureStorage.setApiKey(key)
+        return SessionManager(AngelOneClient(key), secureStorage).also { sessionManager = it }
     }
 
     private fun refreshStatus() {
