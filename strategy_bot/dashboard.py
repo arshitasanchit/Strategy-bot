@@ -59,7 +59,11 @@ class Dashboard:
 <head><meta charset="utf-8"><title>Strategy-bot</title></head>
 <body>
 <h1>Strategy-bot</h1>
-<a href="/login-resync" style="display:inline-block;padding:10px 16px;background:#1769aa;color:white;text-decoration:none">Login &amp; Resync</a>
+<form id="login" method="post" action="/login-resync">
+<label>Angel One PIN <input type="password" name="pin" required autocomplete="off"></label>
+<label>TOTP <input type="password" name="totp" required autocomplete="off"></label>
+<button type="submit" style="display:inline-block;padding:10px 16px;background:#1769aa;color:white">Login &amp; Resync</button>
+</form>
 <pre>{status}</pre>
 </body>
 </html>"""
@@ -70,38 +74,41 @@ class Dashboard:
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 parsed = urlparse(self.path)
-                if parsed.path == "/":
+                if parsed.path in {"/", "/login-resync"}:
                     dashboard._send_html(self, dashboard.render())
                 elif parsed.path == "/status":
                     dashboard._send_json(self, dashboard.status())
-                elif parsed.path == "/login-resync":
-                    try:
-                        location = dashboard.session_manager.login_url()
-                    except ValueError as error:
-                        dashboard._send_json(self, {"error": str(error)}, status=400)
-                    else:
-                        dashboard._redirect(self, location)
-                elif parsed.path == "/auth/callback":
-                    query = parse_qs(parsed.query)
-                    auth_token = query.get("auth_token", [""])[0]
-                    feed_token = query.get("feed_token", [""])[0]
-                    if not auth_token:
-                        dashboard._send_json(self, {"error": "auth token is required"}, status=400)
-                        return
-                    try:
-                        dashboard.session_manager.complete_login(auth_token, feed_token)
-                    except AngelOneError as error:
-                        dashboard._send_json(
-                            self,
-                            {"error": str(error), "logged_out": error.logged_out},
-                            status=401,
-                        )
-                    except ValueError as error:
-                        dashboard._send_json(self, {"error": str(error)}, status=400)
-                    else:
-                        dashboard._redirect(self, "/?resynced=1")
                 else:
                     dashboard._send_json(self, {"error": "not found"}, status=404)
+
+            def do_POST(self):
+                parsed = urlparse(self.path)
+                if parsed.path != "/login-resync":
+                    dashboard._send_json(self, {"error": "not found"}, status=404)
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    dashboard._send_json(self, {"error": "invalid request"}, status=400)
+                    return
+                if length <= 0 or length > 4096:
+                    dashboard._send_json(self, {"error": "invalid request"}, status=400)
+                    return
+                form = parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True)
+                pin = form.get("pin", [""])[0]
+                totp = form.get("totp", [""])[0]
+                try:
+                    dashboard.session_manager.login_by_password(pin, totp)
+                except AngelOneError as error:
+                    dashboard._send_json(
+                        self,
+                        {"error": str(error), "logged_out": error.logged_out},
+                        status=401,
+                    )
+                except ValueError as error:
+                    dashboard._send_json(self, {"error": str(error)}, status=400)
+                else:
+                    dashboard._redirect(self, "/?resynced=1")
 
             def log_message(self, format, *args):
                 return

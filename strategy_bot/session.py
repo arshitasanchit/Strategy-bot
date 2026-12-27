@@ -1,9 +1,14 @@
 import json
 import os
 from pathlib import Path
-from urllib.parse import urlencode
 
-from strategy_bot.angel_one import AngelOneClient, AngelOneError, AngelOneSession
+from strategy_bot.angel_one import (
+    AngelOneClient,
+    AngelOneError,
+    AngelOneSession,
+    ClientIdentity,
+    detect_client_identity,
+)
 from strategy_bot.config import BotConfig
 
 
@@ -29,10 +34,17 @@ class SessionStore:
 
 
 class SessionManager:
-    def __init__(self, client: AngelOneClient, store: SessionStore, config: BotConfig):
+    def __init__(
+        self,
+        client: AngelOneClient,
+        store: SessionStore,
+        config: BotConfig,
+        identity_provider=None,
+    ):
         self.client = client
         self.store = store
         self.config = config
+        self.identity_provider = identity_provider or detect_client_identity
         self._session: AngelOneSession | None = None
 
     def status(self) -> dict:
@@ -49,30 +61,17 @@ class SessionManager:
             return {"state": "error", "logged_out": error.logged_out, "error": str(error)}
         return {"state": "logged_in", "logged_out": False}
 
-    def login_url(self) -> str:
+    def login_by_password(self, pin: str, totp: str) -> dict:
         if not self.config.angel_one_api_key:
             raise ValueError("Angel One API key is not configured")
-        query = urlencode(
-            {
-                "api_key": self.config.angel_one_api_key,
-                "redirect_url": self.config.angel_one_redirect_url,
-                "state": "strategy-bot",
-            }
-        )
-        return f"{self.config.angel_one_login_url}?{query}"
-
-    def complete_login(self, auth_token: str, feed_token: str) -> dict:
-        if not auth_token:
-            raise ValueError("auth token is required")
-        session = AngelOneSession(
-            jwt_token=auth_token,
-            refresh_token=self.client.refresh_token,
-            feed_token=feed_token,
-        )
-        self.client.get_profile(auth_token)
+        if not self.config.angel_one_client_code:
+            raise ValueError("Angel One client code is not configured")
+        identity: ClientIdentity = self.identity_provider()
+        session = self.client.login_by_password(pin, totp, identity=identity)
+        self.client.get_profile(session.jwt_token)
         self._session = session
         self.store.save(session)
-        return self.status()
+        return {"state": "logged_in", "logged_out": False}
 
     def resync(self) -> dict:
         session = self._get_session()

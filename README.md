@@ -8,8 +8,8 @@ Local PC Indian options paper-trading bot. The current version is a safe scaffol
 - Per-candidate measurements and ranked candidates using P&L after costs per unit capital, drawdown, capital required, and liquidity.
 - Long and short paper positions with position-capital, daily-loss, and daily-trade limits.
 - Option-chain ATM and max-pain candidate selection with data-quality checks.
-- Angel One client with logout/error mapping and explicit real-order approval gates.
-- Loopback-only local dashboard with logout status and a **Login & Resync** button.
+- Angel One client with direct `loginByPassword` authentication, logout/error mapping, and explicit real-order approval gates.
+- Loopback-only local dashboard with logout status and a **Login & Resync** form.
 - Local session storage with file permissions `0600`; tokens are never committed or logged.
 
 ## Run tests
@@ -30,7 +30,16 @@ python3 -m strategy_bot demo
 python3 -m strategy_bot serve
 ```
 
-The dashboard binds only to loopback. Configure Angel One through local environment variables or your local secret manager; never paste secret values into the repository or chat. The login callback is configured with `ANGEL_ONE_REDIRECT_URL`.
+The dashboard binds only to loopback. Configure Angel One through local environment variables or your local secret manager; never paste secret values into the repository or chat:
+
+```bash
+export ANGEL_ONE_API_KEY="your-api-key"
+export ANGEL_ONE_CLIENT_CODE="your-client-id"
+```
+
+Open the dashboard and enter your Angel One PIN and current TOTP in **Login & Resync**. PIN and TOTP are sent only to Angel One and are not stored. The direct login flow does not use a browser redirect URL.
+
+Angel One may require client IP/MAC headers. The client detects them automatically; if needed, set `ANGEL_ONE_CLIENT_LOCAL_IP`, `ANGEL_ONE_CLIENT_PUBLIC_IP`, and `ANGEL_ONE_CLIENT_MAC_ADDRESS` locally.
 
 Real orders require a registered static public IPv4, daily Angel One login, `STRATEGY_BOT_LIVE_ORDERS=1`, and explicit approval in code. Angel One sessions can expire at midnight, so use **Login & Resync** after logout.
 
@@ -38,4 +47,4 @@ Paper fills are simulated and do not guarantee profits. Naked short-option strat
 
 ## Android app
 
-A separate standalone native Android app lives in `android/`. The PC version is unchanged. See [android/README.md](android/README.md) for build instructions and Angel One deep-link setup.
+A separate standalone native Android app lives in `android/`. It uses the same direct Angel One login flow with API key, Client ID, PIN, and TOTP fields. See [android/README.md](android/README.md) for build instructions.

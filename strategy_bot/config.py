@@ -13,8 +13,6 @@ class BotConfig:
     angel_one_api_key: str = field(default="", repr=False)
     angel_one_client_code: str = field(default="", repr=False)
     angel_one_refresh_token: str = field(default="", repr=False)
-    angel_one_redirect_url: str = "http://127.0.0.1:8765/auth/callback"
-    angel_one_login_url: str = "https://smartapi.angelone.in/publisher-login"
     live_orders_enabled: bool = False
 
     def __post_init__(self):
@@ -41,13 +39,5 @@ class BotConfig:
             angel_one_api_key=os.getenv("ANGEL_ONE_API_KEY", ""),
             angel_one_client_code=os.getenv("ANGEL_ONE_CLIENT_CODE", ""),
             angel_one_refresh_token=os.getenv("ANGEL_ONE_REFRESH_TOKEN", ""),
-            angel_one_redirect_url=os.getenv(
-                "ANGEL_ONE_REDIRECT_URL",
-                "http://127.0.0.1:8765/auth/callback",
-            ),
-            angel_one_login_url=os.getenv(
-                "ANGEL_ONE_LOGIN_URL",
-                "https://smartapi.angelone.in/publisher-login",
-            ),
             live_orders_enabled=os.getenv("STRATEGY_BOT_LIVE_ORDERS", "0") == "1",
         )
