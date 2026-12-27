@@ -1,0 +1,28 @@
+# Strategy-bot Android
+
+Standalone native Android app in `android/`. The PC version in the repository root is unchanged.
+
+## Included
+
+- Finite paper runner with bounded concurrency and queue.
+- Long and short paper positions with position-capital, daily-loss, and daily-trade limits.
+- Ranked candidates using P&L after costs per unit capital, drawdown, capital required, and liquidity.
+- **Login & Resync** through Angel One publisher login and the `strategybot://auth` deep link.
+- Real orders remain disabled; there is no order-placement UI.
+
+## Build
+
+Prerequisites: JDK 17, Android SDK 34, and Gradle 8.7+ or Android Studio.
+
+Open `android/` in Android Studio, or run from `android/`:
+
+```bash
+gradle :app:assembleDebug
+gradle :app:testDebugUnitTest
+```
+
+The project does not include a Gradle wrapper binary; use your installed Gradle or Android Studio.
+
+## Angel One setup
+
+Configure the SmartAPI app redirect URL as `strategybot://auth`. The API key entered in the app is kept in memory only; tokens are not written to disk. Real orders require a registered static public IPv4 and explicit approval.

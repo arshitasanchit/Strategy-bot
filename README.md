@@ -35,3 +35,7 @@ The dashboard binds only to loopback. Configure Angel One through local environm
 Real orders require a registered static public IPv4, daily Angel One login, `STRATEGY_BOT_LIVE_ORDERS=1`, and explicit approval in code. Angel One sessions can expire at midnight, so use **Login & Resync** after logout.
 
 Paper fills are simulated and do not guarantee profits. Naked short-option strategies can have unlimited loss.
+
+## Android app
+
+A separate standalone native Android app lives in `android/`. The PC version is unchanged. See [android/README.md](android/README.md) for build instructions and Angel One deep-link setup.
