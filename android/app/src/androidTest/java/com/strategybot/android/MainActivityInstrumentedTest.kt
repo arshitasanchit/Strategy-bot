@@ -50,6 +50,31 @@ class MainActivityInstrumentedTest {
     }
 
     @Test
+    fun livePaperRequiresLogin() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            instrumentation.runOnMainSync {
+                val liveButton = findView(activity.window.decorView) { view ->
+                    view is Button && view.text.toString() == "Run live paper"
+                } as? Button
+                assertNotNull(liveButton)
+                liveButton!!.performClick()
+            }
+            instrumentation.runOnMainSync {
+                val message = findView(activity.window.decorView) { view ->
+                    view is TextView && view.text.toString().contains("Login required for live paper")
+                } as? TextView
+                assertNotNull(message)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
     fun screenshotsAreAllowed() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val intent = Intent(instrumentation.targetContext, MainActivity::class.java)

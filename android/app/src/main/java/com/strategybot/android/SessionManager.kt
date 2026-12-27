@@ -1,5 +1,7 @@
 package com.strategybot.android
 
+import java.math.BigDecimal
+
 class SessionManager(
     private val client: AngelOneClient,
     private val storage: SecureStorage
@@ -32,6 +34,16 @@ class SessionManager(
     fun resync() {
         val token = jwtToken ?: throw AngelOneError("AUTH_REQUIRED", "login is required before resync")
         client.getProfile(token)
+    }
+
+    fun getLiveLtp(
+        exchange: String,
+        tradingSymbol: String,
+        symbolToken: String,
+        identity: ClientIdentity
+    ): BigDecimal {
+        val token = jwtToken ?: throw AngelOneError("AUTH_REQUIRED", "login is required before live paper")
+        return client.getLtp(exchange, tradingSymbol, symbolToken, token, identity)
     }
 
     fun status(): String {

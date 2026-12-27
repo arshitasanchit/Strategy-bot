@@ -1,6 +1,7 @@
 package com.strategybot.android
 
 import org.json.JSONObject
+import java.math.BigDecimal
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -58,6 +59,35 @@ class AngelOneClient(
         jwtToken = jwtToken
     )
 
+    fun getLtp(
+        exchange: String,
+        tradingSymbol: String,
+        symbolToken: String,
+        jwtToken: String,
+        identity: ClientIdentity
+    ): BigDecimal {
+        if (exchange.isBlank() || tradingSymbol.isBlank() || symbolToken.isBlank()) {
+            throw AngelOneError("AUTH_REQUIRED", "Exchange, trading symbol and token are required")
+        }
+        this.identity = identity
+        val payload = JSONObject()
+            .put("exchange", exchange)
+            .put("tradingsymbol", tradingSymbol)
+            .put("symboltoken", symbolToken)
+        val data = request(
+            "POST",
+            "/rest/secure/angelbroking/order/v1/getLtpData",
+            payload.toString(),
+            jwtToken
+        )
+        val ltp = data.optString("ltp").toBigDecimalOrNull()
+            ?: throw AngelOneError("INVALID_RESPONSE", "LTP is missing")
+        if (ltp.signum() <= 0) {
+            throw AngelOneError("INVALID_RESPONSE", "LTP must be positive")
+        }
+        return ltp
+    }
+
     private fun request(
         method: String,
         path: String,
@@ -82,9 +112,11 @@ class AngelOneClient(
                 connection.setRequestProperty("Authorization", "Bearer $jwtToken")
             }
             if (body != null) {
+                val bytes = body.toByteArray(Charsets.UTF_8)
                 connection.setRequestProperty("Content-Type", "application/json")
+                connection.setFixedLengthStreamingMode(bytes.size)
                 connection.doOutput = true
-                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                connection.outputStream.use { it.write(bytes) }
             }
             val responseCode = connection.responseCode
             val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
