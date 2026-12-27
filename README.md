@@ -47,4 +47,4 @@ Paper fills are simulated and do not guarantee profits. Naked short-option strat
 
 ## Android app
 
-A separate standalone native Android app lives in `android/`. It uses the same direct Angel One login flow with API key, Client ID, PIN, and TOTP fields. See [android/README.md](android/README.md) for build instructions.
+A separate standalone native Android app lives in `android/`. It uses the same direct Angel One login flow with API key, Client ID, PIN, and TOTP fields, plus synthetic paper demo and live LTP paper quotes. See [android/README.md](android/README.md) for build instructions.

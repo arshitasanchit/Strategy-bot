@@ -18,7 +18,11 @@ class MainActivity : Activity() {
     private lateinit var clientCodeInput: EditText
     private lateinit var pinInput: EditText
     private lateinit var totpInput: EditText
+    private lateinit var exchangeInput: EditText
+    private lateinit var tradingSymbolInput: EditText
+    private lateinit var symbolTokenInput: EditText
     private lateinit var loginButton: Button
+    private lateinit var liveButton: Button
     private lateinit var demoButton: Button
     private lateinit var secureStorage: SecureStorage
     private var sessionManager: SessionManager? = null
@@ -56,6 +60,21 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine(true)
         }
+        exchangeInput = EditText(this).apply {
+            hint = "Exchange"
+            setText("NSE")
+            setSingleLine(true)
+        }
+        tradingSymbolInput = EditText(this).apply {
+            hint = "Trading symbol"
+            setText("Nifty 50")
+            setSingleLine(true)
+        }
+        symbolTokenInput = EditText(this).apply {
+            hint = "Symbol token"
+            setText("99926000")
+            setSingleLine(true)
+        }
         secureStorage.getApiKey()?.let { key ->
             if (key.isNotBlank()) {
                 apiKeyInput.setText(key)
@@ -69,6 +88,10 @@ class MainActivity : Activity() {
         loginButton = Button(this).apply {
             text = "Login & Resync"
             setOnClickListener { startLogin() }
+        }
+        liveButton = Button(this).apply {
+            text = "Run live paper"
+            setOnClickListener { startLivePaper() }
         }
         demoButton = Button(this).apply {
             text = "Run paper demo"
@@ -88,6 +111,10 @@ class MainActivity : Activity() {
         layout.addView(pinInput)
         layout.addView(totpInput)
         layout.addView(loginButton)
+        layout.addView(exchangeInput)
+        layout.addView(tradingSymbolInput)
+        layout.addView(symbolTokenInput)
+        layout.addView(liveButton)
         layout.addView(demoButton)
         layout.addView(statusText)
         layout.addView(candidatesText)
@@ -131,6 +158,54 @@ class MainActivity : Activity() {
                     statusText.text = "Login failed: ${error.message}"
                     loginButton.isEnabled = true
                 }
+            }
+        }.start()
+    }
+
+    private fun startLivePaper() {
+        val manager = sessionManager
+        if (manager == null) {
+            candidatesText.text = "Login required for live paper"
+            return
+        }
+        val exchange = exchangeInput.text.toString().trim().uppercase()
+        val tradingSymbol = tradingSymbolInput.text.toString().trim()
+        val symbolToken = symbolTokenInput.text.toString().trim()
+        if (exchange.isBlank() || tradingSymbol.isBlank() || symbolToken.isBlank()) {
+            candidatesText.text = "Enter exchange, trading symbol and token"
+            return
+        }
+        liveButton.isEnabled = false
+        candidatesText.text = "Live paper started..."
+        Thread {
+            try {
+                val identity = DeviceIdentity(applicationContext).resolve()
+                val entry = manager.getLiveLtp(exchange, tradingSymbol, symbolToken, identity)
+                Thread.sleep(1100)
+                val exit = manager.getLiveLtp(exchange, tradingSymbol, symbolToken, identity)
+                val run = PaperRun(
+                    candidateId = "LIVE-1",
+                    symbol = tradingSymbol,
+                    side = "long",
+                    quantity = 1,
+                    entryPrice = entry,
+                    exitPrice = exit,
+                    dataQuality = "live"
+                )
+                val runner = PaperRunner(maxConcurrentRuns = 1, maxQueueSize = 1)
+                val results = try {
+                    runner.runBatch(listOf(run))
+                } finally {
+                    runner.close()
+                }
+                val result = results.first()
+                runOnUiThread {
+                    candidatesText.text = "LIVE-1: ${result.netPnlAfterCosts} | live | $entry → $exit"
+                }
+            } catch (error: Exception) {
+                runOnUiThread { candidatesText.text = "Live paper failed: ${error.message}" }
+            } finally {
+                runOnUiThread { liveButton.isEnabled = true }
             }
         }.start()
     }
