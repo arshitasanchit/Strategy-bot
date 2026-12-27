@@ -7,9 +7,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -19,3 +24,103 @@ jobs:
           python-version: "3.12"
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.7"
+          cache-provider: basic
+      - name: Build Android debug APK
+        run: gradle :app:assembleDebug --no-daemon
+        working-directory: android
+      - name: Run Android unit tests
+        run: gradle :app:testDebugUnitTest --no-daemon
+        working-directory: android
+      - name: Run Android lint
+        run: gradle :app:lintDebug --no-daemon
+        working-directory: android
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-bot-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+      - name: Upload Android unit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-bot-android-unit-tests
+          path: android/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+      - name: Upload Android lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-bot-android-lint
+          path: android/app/build/reports/lint-results*
+          if-no-files-found: warn
+
+  androidTest:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: false
+          tool-cache: true
+          dotnet: true
+          haskell: true
+          swap-file: true
+          docker-images: true
+          large-packages: true
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.7"
+          cache-provider: basic
+      - name: Run Android instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: cd android && gradle :app:connectedDebugAndroidTest --no-daemon
+      - name: Upload instrumentation test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-bot-android-instrumentation-tests
+          path: |
+            android/app/build/outputs/androidTest-results/**/*.xml
+            android/app/build/reports/androidTests/**
+          if-no-files-found: warn
