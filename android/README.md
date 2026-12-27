@@ -19,9 +19,10 @@ Open `android/` in Android Studio, or run from `android/`:
 ```bash
 gradle :app:assembleDebug
 gradle :app:testDebugUnitTest
+gradle :app:connectedDebugAndroidTest
 ```
 
-The project does not include a Gradle wrapper binary; use your installed Gradle or Android Studio.
+The project does not include a Gradle wrapper binary; use your installed Gradle or Android Studio. Instrumentation tests require an emulator or Android device; CI also runs them on an emulator.
 
 ## Angel One setup
 

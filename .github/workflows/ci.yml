@@ -73,3 +73,39 @@ jobs:
           name: strategy-bot-android-lint
           path: android/app/build/reports/lint-results*
           if-no-files-found: warn
+
+  androidTest:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.7"
+          cache-provider: basic
+      - name: Run Android instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: cd android && gradle :app:connectedDebugAndroidTest --no-daemon
+      - name: Upload instrumentation test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-bot-android-instrumentation-tests
+          path: |
+            android/app/build/outputs/androidTest-results/**/*.xml
+            android/app/build/reports/androidTests/**
+          if-no-files-found: warn
