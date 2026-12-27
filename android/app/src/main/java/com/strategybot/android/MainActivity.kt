@@ -3,6 +3,7 @@ package com.strategybot.android
 import android.app.Activity
 import android.os.Bundle
 import android.text.InputType
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -24,6 +25,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         secureStorage = SecureStorage(this)
         val scroll = ScrollView(this).apply { setFillViewport(true) }
         val layout = LinearLayout(this).apply {
@@ -95,6 +97,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         refreshStatus()
     }
 

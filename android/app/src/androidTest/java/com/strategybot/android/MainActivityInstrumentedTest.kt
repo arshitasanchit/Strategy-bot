@@ -3,6 +3,7 @@ package com.strategybot.android
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -43,6 +44,21 @@ class MainActivityInstrumentedTest {
 
             assertNotNull(candidatesText)
             assertTrue(candidatesText!!.contains("synthetic"))
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun screenshotsAreAllowed() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            var flags = 0
+            instrumentation.runOnMainSync { flags = activity.window.attributes.flags }
+            assertTrue((flags and WindowManager.LayoutParams.FLAG_SECURE) == 0)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
