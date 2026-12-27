@@ -1,13 +1,13 @@
 # Strategy-bot Android
 
-Standalone native Android app in `android/`. The PC version in the repository root is unchanged.
+Standalone native Android app in `android/`.
 
 ## Included
 
 - Finite paper runner with bounded concurrency and queue.
 - Long and short paper positions with position-capital, daily-loss, and daily-trade limits.
 - Ranked candidates using P&L after costs per unit capital, drawdown, capital required, and liquidity.
-- **Login & Resync** through Angel One publisher login and the `strategybot://auth` deep link.
+- **Login & Resync** through Angel One direct `loginByPassword` authentication.
 - Real orders remain disabled; there is no order-placement UI.
 
 ## Build
@@ -26,4 +26,6 @@ The project does not include a Gradle wrapper binary; use your installed Gradle 
 
 ## Angel One setup
 
-Configure the SmartAPI app redirect URL as `strategybot://auth`. The API key and session tokens are stored using `EncryptedSharedPreferences` with Android Keystore-backed encryption. Real orders require a registered static public IPv4 and explicit approval.
+Create or verify a SmartAPI app with a Trading API key and register your static public IPv4. In the app, enter the **API key**, **Client ID**, your Angel One **PIN**, and a current **TOTP** code, then tap **Login & Resync**.
+
+PIN and TOTP are sent only to Angel One and are not stored. API key, Client ID, and session tokens are stored using `EncryptedSharedPreferences` with Android Keystore-backed encryption. The app detects client IP/MAC headers automatically; real orders require a registered static public IPv4 and explicit approval.

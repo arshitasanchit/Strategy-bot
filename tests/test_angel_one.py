@@ -1,6 +1,11 @@
 import unittest
 
-from strategy_bot.angel_one import AngelOneClient, AngelOneError, RealOrdersDisabledError
+from strategy_bot.angel_one import (
+    AngelOneClient,
+    AngelOneError,
+    ClientIdentity,
+    RealOrdersDisabledError,
+)
 
 
 class FakeTransport:
@@ -37,6 +42,44 @@ class AngelOneClientTests(unittest.TestCase):
         self.assertEqual(client.refresh_token, "refresh-2")
         self.assertEqual(transport.requests[0]["payload"], {"refreshToken": "refresh"})
         self.assertEqual(transport.requests[0]["headers"]["X-PrivateKey"], "key")
+
+    def test_login_by_password_uses_direct_login_request(self):
+        transport = FakeTransport(
+            [
+                {
+                    "status": True,
+                    "data": {
+                        "jwtToken": "jwt",
+                        "refreshToken": "refresh",
+                        "feedToken": "feed",
+                    },
+                }
+            ]
+        )
+        identity = ClientIdentity(
+            local_ip="192.168.1.20",
+            public_ip="203.0.113.10",
+            mac_address="00:11:22:33:44:55",
+        )
+        client = AngelOneClient("key", "client", transport=transport)
+        session = client.login_by_password("pin", "totp", identity=identity)
+
+        self.assertEqual(session.jwt_token, "jwt")
+        request = transport.requests[0]
+        self.assertTrue(request["url"].endswith("/loginByPassword"))
+        self.assertEqual(
+            request["payload"],
+            {
+                "clientcode": "client",
+                "password": "pin",
+                "totp": "totp",
+                "state": "strategy-bot",
+            },
+        )
+        self.assertEqual(request["headers"]["X-PrivateKey"], "key")
+        self.assertEqual(request["headers"]["X-ClientLocalIP"], "192.168.1.20")
+        self.assertEqual(request["headers"]["X-ClientPublicIP"], "203.0.113.10")
+        self.assertEqual(request["headers"]["X-MACAddress"], "00:11:22:33:44:55")
 
     def test_logout_error_is_identified(self):
         transport = FakeTransport(

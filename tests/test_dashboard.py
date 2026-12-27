@@ -1,6 +1,7 @@
 import json
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from strategy_bot.dashboard import Dashboard
@@ -18,11 +19,8 @@ class FakeSessionManager:
     def status(self):
         return {"state": "logged_out", "logged_out": True}
 
-    def login_url(self):
-        return "https://smartapi.angelone.in/publisher-login?api_key=test"
-
-    def complete_login(self, auth_token, feed_token):
-        self.completed = (auth_token, feed_token)
+    def login_by_password(self, pin, totp):
+        self.completed = (pin, totp)
         return {"state": "logged_in", "logged_out": False}
 
 
@@ -44,18 +42,21 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(payload["session"]["state"], "logged_out")
         self.assertEqual(payload["candidates"], [{"candidate_id": "A"}])
 
-    def test_login_button_redirects_to_angel_one(self):
-        with self.assertRaises(urllib.error.HTTPError) as context:
-            self.opener.open(self.dashboard.url + "/login-resync")
-        self.assertEqual(context.exception.code, 302)
-        self.assertIn("publisher-login", context.exception.headers["Location"])
+    def test_login_form_uses_direct_password_flow(self):
+        with urllib.request.urlopen(self.dashboard.url + "/login-resync") as response:
+            body = response.read().decode("utf-8")
+        self.assertIn('name="pin"', body)
+        self.assertIn('name="totp"', body)
+        self.assertNotIn("publisher-login", body)
 
-    def test_callback_completes_login_and_resync_redirect(self):
+    def test_login_form_completes_login_and_resync_redirect(self):
+        data = urllib.parse.urlencode({"pin": "pin", "totp": "totp"}).encode("utf-8")
+        request = urllib.request.Request(self.dashboard.url + "/login-resync", data=data)
         with self.assertRaises(urllib.error.HTTPError) as context:
-            self.opener.open(self.dashboard.url + "/auth/callback?auth_token=new&feed_token=feed")
+            self.opener.open(request)
         self.assertEqual(context.exception.code, 302)
         self.assertEqual(context.exception.headers["Location"], "/?resynced=1")
-        self.assertEqual(self.manager.completed, ("new", "feed"))
+        self.assertEqual(self.manager.completed, ("pin", "totp"))
 
     def test_non_loopback_bind_is_rejected(self):
         with self.assertRaises(ValueError):
